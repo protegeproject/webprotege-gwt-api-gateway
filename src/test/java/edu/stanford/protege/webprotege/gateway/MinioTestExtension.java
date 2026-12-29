@@ -3,6 +3,7 @@ package edu.stanford.protege.webprotege.gateway;
 import org.junit.jupiter.api.extension.*;
 import org.slf4j.*;
 import org.testcontainers.containers.MinIOContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * Matthew Horridge
@@ -17,7 +18,8 @@ public class MinioTestExtension  implements BeforeAllCallback, AfterAllCallback 
 
     @Override
     public void beforeAll(ExtensionContext extensionContext) throws Exception {
-        container = new MinIOContainer("minio/minio:RELEASE.2024-04-06T05-26-02Z");
+        container = new MinIOContainer(DockerImageName.parse("pgsty/minio:RELEASE.2026-08-04T00-00-00Z")
+                                                       .asCompatibleSubstituteFor("minio/minio"));
         container.start();
 
         var mappedHttpPort = container.getMappedPort(9000);
