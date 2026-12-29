@@ -10,6 +10,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -17,8 +18,10 @@ import org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,7 +31,9 @@ import java.net.InetSocketAddress;
 import java.time.Instant;
 import java.util.Date;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -84,6 +89,48 @@ class SecurityConfigTest {
     void shouldRejectTokenFromOtherIssuer() throws Exception {
         mockMvc.perform(get("/test").header("Authorization", "Bearer " + token("https://other.invalid/realms/webprotege")))
                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldNotOfferBrowserLoginByDefault() throws Exception {
+        mockMvc.perform(get("/test").accept(MediaType.TEXT_HTML)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/oauth2/authorization/keycloak")).andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Explicit endpoints instead of an issuer-uri, so that Keycloak is not contacted at startup.
+     */
+    @Nested
+    @TestPropertySource(properties = {
+            "spring.security.oauth2.client.registration.keycloak.client-id=webprotege",
+            "spring.security.oauth2.client.registration.keycloak.authorization-grant-type=authorization_code",
+            "spring.security.oauth2.client.registration.keycloak.redirect-uri={baseUrl}/login/oauth2/code/{registrationId}",
+            "spring.security.oauth2.client.registration.keycloak.scope=openid",
+            "spring.security.oauth2.client.provider.keycloak.authorization-uri=" + ISSUER + "/protocol/openid-connect/auth",
+            "spring.security.oauth2.client.provider.keycloak.token-uri=" + ISSUER + "/protocol/openid-connect/token",
+            "spring.security.oauth2.client.provider.keycloak.jwk-set-uri=" + ISSUER + "/protocol/openid-connect/certs",
+            "spring.security.oauth2.client.provider.keycloak.user-info-uri=" + ISSUER + "/protocol/openid-connect/userinfo"
+    })
+    class WithLoginClient {
+
+        // The outer class's MockMvc belongs to the application without a login client.
+        @Autowired
+        private MockMvc loginMockMvc;
+
+        @Test
+        void shouldSendBrowserToKeycloak() throws Exception {
+            loginMockMvc.perform(get("/oauth2/authorization/keycloak"))
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(header().string("Location", startsWith(ISSUER + "/protocol/openid-connect/auth?")));
+        }
+
+        @Test
+        void shouldStillCheckTokens() throws Exception {
+            loginMockMvc.perform(get("/test").header("Authorization", "Bearer " + token(ISSUER)))
+                   .andExpect(status().isOk());
+            loginMockMvc.perform(get("/test").header("Authorization", "Bearer " + token("https://other.invalid/realms/webprotege")))
+                   .andExpect(status().isUnauthorized());
+        }
     }
 
     private static RSAKey generateKey() {
