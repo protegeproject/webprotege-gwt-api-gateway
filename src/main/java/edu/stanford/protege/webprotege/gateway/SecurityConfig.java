@@ -1,6 +1,7 @@
 package edu.stanford.protege.webprotege.gateway;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -12,6 +13,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
@@ -60,7 +62,8 @@ public class SecurityConfig {
         return (web) -> web.debug(true);
     }*/
     @Bean
-    public SecurityFilterChain resourceServerFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain resourceServerFilterChain(HttpSecurity http,
+                                                         ObjectProvider<ClientRegistrationRepository> loginClients) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         // The SSE stream cannot be bearer-authenticated (EventSource sends no Authorization
@@ -74,8 +77,12 @@ public class SecurityConfig {
         http.addFilterAfter(customLogoutFilter(), AuthorizationFilter.class);
         http.oauth2ResourceServer((oauth2) -> oauth2
                 .jwt(Customizer.withDefaults()));
-        http.oauth2Login(Customizer.withDefaults())
-                .logout(AbstractHttpConfigurer::disable);
+        // Browser login at the gateway itself is off unless the deployment registers an OAuth2 client under
+        // spring.security.oauth2.client.registration.*.  Bearer tokens are checked either way.
+        if (loginClients.getIfAvailable() != null) {
+            http.oauth2Login(Customizer.withDefaults());
+        }
+        http.logout(AbstractHttpConfigurer::disable);
         
         return http.build();
     }

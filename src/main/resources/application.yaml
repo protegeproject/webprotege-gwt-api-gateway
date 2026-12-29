@@ -40,18 +40,19 @@ webprotege:
     catch-up-buffer-limit: 1000
   minio:
     accessKey: webprotege
-    endPoint: http://webprotege-local.edu:9000
+    endPoint: http://minio:9000
     secretKey: webprotege
     bucketName: webprotege-uploads
 
 
-spring.security.oauth2:
-  client:
-    registration.keycloak:
-      client-id: webprotege
-      authorization-grant-type: authorization_code
-      scope: openid
-    provider.keycloak:
-      issuer-uri: http://webprotege-local.edu/keycloak/realms/webprotege
-      user-name-attribute: preferred_username
-  resourceserver.jwt.issuer-uri: http://webprotege-local.edu/keycloak/realms/webprotege
+# The deployment must supply the token settings; there is no usable default:
+#   spring.security.oauth2.resourceserver.jwt.issuer-uri   public Keycloak realm URL, matched against the token's "iss"
+#   spring.security.oauth2.resourceserver.jwt.jwk-set-uri  where to fetch the signing keys; may be a container-internal URL
+# With both set, tokens are checked against the issuer without the gateway having to reach the public URL.
+#
+# Browser login at the gateway itself is off by default.  To turn it on, register a client:
+#   spring.security.oauth2.client.registration.keycloak    client-id, authorization-grant-type, scope
+#   spring.security.oauth2.client.provider.keycloak        issuer-uri, which must then be reachable at startup
+# To start without reaching Keycloak, replace issuer-uri with authorization-uri, token-uri, jwk-set-uri and
+# user-info-uri, and add this to the registration:
+#   redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"

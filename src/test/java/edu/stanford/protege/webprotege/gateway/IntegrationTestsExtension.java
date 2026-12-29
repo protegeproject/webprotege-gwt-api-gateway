@@ -51,9 +51,6 @@ public class IntegrationTestsExtension implements BeforeAllCallback, AfterAllCal
 
         keycloakContainer.start();
 
-        System.setProperty("spring.security.oauth2.client.registration.keycloak.redirectUri", keycloakContainer.getAuthServerUrl() + "/realms/webprotege");
-        System.setProperty("spring.security.oauth2.client.provider.keycloak.authorizationUri", keycloakContainer.getAuthServerUrl() + "/realms/webprotege/protocol/openid-connect/token");
-        System.setProperty("spring.security.oauth2.client.provider.keycloak.tokenUri", keycloakContainer.getAuthServerUrl() + "/realms/webprotege/protocol/openid-connect/token");
         System.setProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri", keycloakContainer.getAuthServerUrl() + "/realms/webprotege");
     }
 

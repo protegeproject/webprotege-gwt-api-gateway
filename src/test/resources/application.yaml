@@ -7,15 +7,6 @@ spring:
   rabbitmq:
     username: guest
     password: guest
-  security:
-    oauth2:
-      client:
-        registration.keycloak:
-          client-id: webprotege
-          authorization-grant-type: authorization_code
-          scope: openid
-        provider.keycloak:
-          user-name-attribute: preferred_username
 
 webprotege:
   rabbitmq:
